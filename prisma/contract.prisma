@@ -1,0 +1,751 @@
+// use prisma-8
+enum SkillRelationshipType {
+  CAN_DO
+  LEARNING
+  WANT_TO_IMPROVE
+}
+
+enum PostType {
+  TEXT
+  IMAGE
+  VIDEO
+  MIXED
+  POLL
+}
+
+enum PostKind {
+  GENERAL
+  QUESTION
+  PROJECT
+  TUTORIAL
+}
+
+enum PostVisibility {
+  PUBLIC
+  CONNECTIONS
+  PRIVATE
+}
+
+enum PostStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum ModerationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  REVIEW
+}
+
+enum VideoProcessingStatus {
+  QUEUED
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum MediaType {
+  IMAGE
+  VIDEO
+  AUDIO
+  DOCUMENT
+}
+
+
+enum NotificationType {
+  POST_CREATED
+  CONNECTION_REQUEST
+  CONNECTION_ACCEPTED
+  MESSAGE_RECEIVED
+  COMMENT_CREATED
+}
+
+
+enum PostReactionType {
+  APPRECIATE
+  HELPFUL
+}
+
+enum ConnectionStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+enum ExplorationContentType {
+  VIDEO
+  TEXT
+  IMAGE
+  LONG_FORM
+}
+
+// ========================================
+// USER
+// ========================================
+model User {
+  id                         Int                       @id @default(autoincrement())
+  name                       String?
+  email                      String                    @unique
+  password                   String?
+  googleId                   String?                   @unique
+  emailVerified              Boolean                   @default(false)
+
+  createdAt                  DateTime                  @default(now())
+  updatedAt                  DateTime                  @default(now())
+
+  profile                    UserProfile?
+  identities                 UserIdentity[]
+  curiosities                UserCuriosity[]
+  skills                     UserSkill[]
+  posts                      Post[]
+  series                     Series[]
+  postReactions              PostReaction[]
+  postLearning               PostLearning[]
+  comments                   Comment[]
+
+  sentConnections            Connection[]              @relation("ConnectionRequester")
+  receivedConnections        Connection[]              @relation("ConnectionReceiver")
+
+  conversationsAsParticipant ConversationParticipant[]
+  sentMessages               Message[]
+  postExplorations           UserPostExploration[]
+  skillPoints                UserSkillPoint[]
+  apiLogs                    ApiLog[]
+  loginSessions              UserLoginSession[]
+}
+
+// ========================================
+// EMAIL OTP
+// ========================================
+model EmailOtp {
+  id        Int      @id @default(autoincrement())
+  email     String
+  otp       String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+enum LoginMethod {
+  PASSWORD
+  EMAIL_OTP
+  GOOGLE
+}
+
+enum SessionStatus {
+  ACTIVE
+  EXPIRED
+  REVOKED
+}
+
+model UserLoginSession {
+  id          Int           @id @default(autoincrement())
+  userId      Int
+  loginMethod LoginMethod
+  status      SessionStatus @default(ACTIVE)
+
+  loggedInAt  DateTime      @default(now())
+  expiresAt   DateTime
+  revokedAt   DateTime?
+
+  ipAddress   String?
+  userAgent   String?
+
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @default(now())
+
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([status])
+  @@index([expiresAt])
+  @@index([loggedInAt])
+}
+
+// ========================================
+// IDENTITY
+// ========================================
+model IdentityType {
+  id             Int            @id @default(autoincrement())
+  name           String
+  slug           String         @unique
+  isActive       Boolean        @default(true)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @default(now())
+
+  userIdentities UserIdentity[]
+}
+
+model College {
+  id        String   @id @default(uuid())
+  name      String
+  slug      String   @unique
+  sourceId  String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now())
+
+  userIdentities UserIdentity[]
+
+  @@index([name])
+}
+
+model School {
+  id         String   @id @default(uuid())
+  name       String
+  slug       String   @unique
+  udiseCode  String?  @unique
+  state      String?
+  district   String?
+  block      String?
+  management String?
+  category   String?
+  pinCode    String?
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @default(now())
+
+  userIdentities UserIdentity[]
+
+  @@index([district])
+  @@index([name])
+}
+
+model IdentityOrg {
+  id                  Int      @id @default(autoincrement())
+  userIdentityId      Int
+  identityOrgCategory String
+  identityOrgPlatform String
+
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @default(now())
+
+  userIdentity UserIdentity @relation(
+    fields: [userIdentityId],
+    references: [id],
+    onDelete: Cascade
+  )
+
+  @@index([userIdentityId])
+}
+
+model UserIdentity {
+  id             Int          @id @default(autoincrement())
+  userId         Int
+  identityTypeId Int
+  isPrimary      Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  identityType   IdentityType @relation(fields: [identityTypeId], references: [id], onDelete: Cascade)
+  identityOrg    IdentityOrg[]
+  
+
+  collegeId String?
+  college   College? @relation(
+  fields: [collegeId],
+  references: [id],
+  onDelete: SetNull
+)
+
+schoolId String?
+school   School? @relation(
+  fields: [schoolId],
+  references: [id],
+  onDelete: SetNull
+)
+
+  @@index([collegeId])
+  @@index([schoolId])
+
+  @@unique([userId, identityTypeId])
+  @@index([userId])
+  @@index([identityTypeId])
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+// ========================================
+// USER PROFILE
+// ========================================
+model UserProfile {
+  id          Int      @id @default(autoincrement())
+  userId      Int      @unique
+  username    String   @unique
+  avatarUrl   String?
+  countryCode String
+  ageRange    String
+  gender      Gender?
+  bio         String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @default(now())
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ========================================
+// SKILL CATEGORIES
+// ========================================
+model SkillCategory {
+  id          Int      @id @default(autoincrement())
+  name        String
+  slug        String   @unique
+  description String?
+  sortOrder   Int      @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @default(now())
+
+  skills      Skill[]
+}
+
+// ========================================
+// SKILLS
+// ========================================
+model Skill {
+  id          Int             @id @default(autoincrement())
+  categoryId  Int
+  name        String
+  slug        String          @unique
+  description String?
+  isActive    Boolean         @default(true)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @default(now())
+
+  category    SkillCategory   @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  curiosities UserCuriosity[]
+  userSkills  UserSkill[]
+  postSkills  PostSkill[]
+  userSkillPoints UserSkillPoint[]
+
+  @@index([categoryId])
+}
+
+// ========================================
+// USER CURIOSITIES
+// ========================================
+model UserCuriosity {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  skillId   Int
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skill     Skill    @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, skillId])
+  @@index([userId])
+  @@index([skillId])
+}
+
+// ========================================
+// USER SKILLS
+// ========================================
+model UserSkill {
+  id               Int                   @id @default(autoincrement())
+  userId           Int
+  skillId          Int
+  relationshipType SkillRelationshipType
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @default(now())
+
+  user             User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skill            Skill                 @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, skillId, relationshipType])
+  @@index([userId])
+  @@index([skillId])
+}
+
+// ========================================
+// POSTS
+// ========================================
+model Post {
+  id          Int            @id @default(autoincrement())
+  userId      Int
+  postType    PostType       @default(TEXT)
+  postKind    PostKind       @default(GENERAL)
+  caption     String?
+  visibility  PostVisibility @default(PUBLIC)
+  status      PostStatus     @default(DRAFT)
+  moderation_status          ModerationStatus @default(PENDING)
+  moderationRetryCount       Int              @default(0)
+  nextModerationRetryAt      DateTime?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @default(now())
+  publishedAt DateTime?
+  deletedAt   DateTime?
+  moderationResult ModerationResult?
+  videoModerationResult VideoModerationResult?
+
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  media       PostMedia[]
+  skills      PostSkill[]
+  reactions   PostReaction[]
+  learning    PostLearning[]
+  comments    Comment[]
+  postExplorations UserPostExploration[]
+
+  seriesId    Int?
+  series      Series?        @relation(fields: [seriesId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([status, publishedAt])
+  @@index([seriesId])
+}
+
+model Series {
+  id          Int       @id @default(autoincrement())
+  userId      Int
+  name        String
+  description String?
+  coverImage  String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @default(now())
+  deletedAt   DateTime?
+
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  posts       Post[]
+
+  @@index([userId])
+}
+
+model PostSkill {
+  id        Int      @id @default(autoincrement())
+  postId    Int
+  skillId   Int
+  createdAt DateTime @default(now())
+
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  skill     Skill    @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, skillId])
+  @@index([postId])
+  @@index([skillId])
+}
+
+
+// ========================================
+// POST MEDIA
+// ========================================
+model PostMedia {
+  id           Int       @id @default(autoincrement())
+  postId       Int
+  mediaType    MediaType
+  mediaUrl     String
+  thumbnailUrl String?
+  altText      String?
+  position     Int       @default(0)
+  sequence     Int       @default(1)
+  metadata     Json?
+  createdAt    DateTime  @default(now())
+
+  post         Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([postId, position])
+  @@index([postId, sequence])
+}
+
+// ========================================
+// NOTIFICATIONS
+// ========================================
+model Notification {
+  id        Int              @id @default(autoincrement())
+  userId    Int
+  type      NotificationType
+  title     String
+  message   String
+  isRead    Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  @@index([userId, isRead])
+  @@index([createdAt])
+}
+
+// ========================================
+// POST REACTIONS
+// ========================================
+model PostReaction {
+  id           Int              @id @default(autoincrement())
+  postId       Int
+  userId       Int
+  reactionType PostReactionType
+  createdAt    DateTime         @default(now())
+
+  post         Post             @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, userId, reactionType])
+  @@index([userId])
+}
+
+// ========================================
+// POST LEARNING
+// ========================================
+model PostLearning {
+  id        Int      @id @default(autoincrement())
+  postId    Int
+  userId    Int
+  createdAt DateTime @default(now())
+
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, userId])
+  @@index([userId])
+}
+
+// ========================================
+// COMMENTS
+// ========================================
+model Comment {
+  id        Int       @id @default(autoincrement())
+  postId    Int
+  userId    Int
+  content   String
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @default(now())
+  deletedAt DateTime?
+
+  post      Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([postId, createdAt])
+  @@index([userId, createdAt])
+}
+
+model Connection {
+  id          Int              @id @default(autoincrement())
+  requesterId Int
+  receiverId  Int
+  status      ConnectionStatus @default(PENDING)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @default(now())
+
+  requester   User             @relation("ConnectionRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+
+  receiver    User             @relation("ConnectionReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  @@unique([requesterId, receiverId])
+  @@index([requesterId, status])
+  @@index([receiverId, status])
+}
+
+// ========================================
+// CONVERSATION
+// ========================================
+model Conversation {
+  id           Int                       @id @default(autoincrement())
+  createdAt    DateTime                  @default(now())
+  updatedAt    DateTime                  @default(now())
+
+  participants ConversationParticipant[]
+  messages     Message[]
+}
+
+// ========================================
+// CONVERSATION PARTICIPANT
+// ========================================
+model ConversationParticipant {
+  id             Int          @id @default(autoincrement())
+  conversationId Int
+  userId         Int
+  joinedAt       DateTime     @default(now())
+
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, userId])
+  @@index([userId])
+}
+
+// ========================================
+// MESSAGE
+// ========================================
+model Message {
+  id             Int          @id @default(autoincrement())
+  conversationId Int
+  senderId       Int
+  content        String
+  messageType    MessageType @default(TEXT)
+  attachment     MessageAttachment?
+  isRead         Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @default(now())
+  deletedAt      DateTime?
+
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  sender         User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@index([senderId])
+}
+
+enum MessageType {
+  TEXT
+  IMAGE
+  VIDEO
+  DOCUMENT
+}
+
+model MessageAttachment {
+  id           Int       @id @default(autoincrement())
+  messageId    Int       @unique
+  mediaType    MediaType
+  fileName     String
+  fileUrl      String
+  publicId     String
+  mimeType     String
+  fileSize     BigInt
+  thumbnailUrl String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @default(now())
+
+  message      Message   @relation(fields: [messageId], references: [id], onDelete: Cascade)
+}
+
+model ModerationResult {
+  id                Int              @id @default(autoincrement())
+  postId            Int              @unique
+  userId            Int
+  postType          PostType
+  mediaUrl          String
+  moderation_status ModerationStatus
+  categories        Json?
+  reasons           Json?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @default(now())
+
+  post              Post             @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([moderation_status])
+}
+
+
+model UserPostExploration {
+  id                       Int                    @id @default(autoincrement())
+  userId                   Int
+  postId                   Int
+  contentType              ExplorationContentType
+
+  totalConsumptionSeconds  Int                    @default(0)
+  maxCompletionPercentage  Decimal                @default(0)
+  explorationCount         Int                    @default(0)
+
+  firstExploredAt          DateTime               @default(now())
+  lastExploredAt           DateTime               @default(now())
+
+  createdAt                DateTime               @default(now())
+  updatedAt                DateTime               @default(now())
+
+  user                     User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post                     Post                   @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, postId])
+  @@index([userId])
+  @@index([firstExploredAt])
+  @@index([userId, firstExploredAt])
+}
+
+model UserSkillPoint {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  skillId   Int
+  points    Decimal  @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skill     Skill    @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, skillId])
+  @@index([userId])
+  @@index([skillId])
+}
+
+model VideoModerationResult {
+  id                     Int                   @id @default(autoincrement())
+  postId                 Int                   @unique
+  userId                 Int
+
+  videoUrl               String
+
+  processingStatus       VideoProcessingStatus @default(QUEUED)
+  finalStatus            ModerationStatus      @default(PENDING)
+
+  frameModerationResult  Json?
+  audioTranscript        String?
+  audioModerationResult  Json?
+
+  reasons                Json?
+
+  createdAt              DateTime              @default(now())
+  updatedAt              DateTime              @default(now())
+
+  post                   Post                  @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([processingStatus])
+  @@index([finalStatus])
+}
+
+// ========================================
+// API LOGS
+// ========================================
+
+model ApiLog {
+  id            Int      @id @default(autoincrement())
+  userId        Int?
+  method        String
+  endpoint      String
+  statusCode    Int
+  executionTime Int
+  createdAt     DateTime @default(now())
+
+  user          User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([userId])
+  @@index([endpoint])
+}
+
+
+
+
+enum AdminRole {
+  SUPER_ADMIN
+  ADMIN
+}
+
+enum AdminStatus {
+  ACTIVE
+  INACTIVE
+  BLOCKED
+}
+
+model Admin {
+  id          Int         @id @default(autoincrement())
+  name        String
+  email       String      @unique
+  password    String
+  role        AdminRole   @default(ADMIN)
+  status      AdminStatus @default(ACTIVE)
+
+  lastLoginAt DateTime?
+
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @default(now())
+
+  @@index([role])
+  @@index([status])
+}
+
+
